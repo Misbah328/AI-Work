@@ -50,6 +50,30 @@ npm run dev
 
 Open the printed Vite URL (default `http://localhost:5173`).
 
+## Troubleshooting
+
+**"Failed to fetch" when enrolling or verifying** — this is the browser's raw
+error for "couldn't reach the backend at all," not a bug in the request
+itself. It means:
+- The backend isn't running, or was started and then crashed/exited — check
+  the terminal you ran `uvicorn` in.
+- It's running on a different port than the frontend expects — set
+  `VITE_API_URL` in `frontend/.env` to match (default assumed:
+  `http://localhost:8000`).
+- Both need to be running **at the same time**, in two separate terminals.
+
+As of this build, the frontend surfaces a clearer message for this case
+("Could not reach the DNA Gen backend at ...") instead of the bare browser
+error. If you still see literally "Failed to fetch", pull the latest changes.
+
+**"Could not decode image file"** — the upload isn't a format OpenCV can
+read. HEIC photos straight off an iPhone are the common case; export/convert
+to JPEG or PNG first. PNG (any color mode), JPEG, BMP, and WebP all work.
+
+**A 500 error with an actual message body** — a real bug, not a connectivity
+issue; the backend logs the full traceback server-side. Please share the
+message and, if possible, the backend terminal's traceback.
+
 ## Demo flow
 
 1. **Brand Portal** (`/brand`) — upload any product artwork image, enroll it.

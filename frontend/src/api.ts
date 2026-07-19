@@ -1,5 +1,19 @@
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+// Wraps fetch() so a raw network failure (backend not running, wrong port,
+// crashed process) surfaces as an actionable message instead of the browser's
+// bare "Failed to fetch" -- which gives no clue *why* the request didn't land.
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${BASE}${path}`, init);
+  } catch {
+    throw new Error(
+      `Could not reach the DNA Gen backend at ${BASE}. Is it running? ` +
+        `(cd backend && uvicorn app.main:app --port 8000 -- see README)`
+    );
+  }
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
@@ -42,7 +56,7 @@ export function enroll(
   form.append("sku_name", skuName);
   form.append("batch_label", batchLabel);
   form.append("file", file);
-  return fetch(`${BASE}/api/enroll`, { method: "POST", body: form }).then((r) => handle<EnrollResponse>(r));
+  return apiFetch("/api/enroll", { method: "POST", body: form }).then((r) => handle<EnrollResponse>(r));
 }
 
 export interface DistortResponse {
@@ -60,7 +74,7 @@ export function simulateDistortion(
   form.append("file", file, "image.png");
   form.append("level", level);
   form.append("generations", String(generations));
-  return fetch(`${BASE}/api/simulate-distortion`, { method: "POST", body: form }).then((r) => handle<DistortResponse>(r));
+  return apiFetch("/api/simulate-distortion", { method: "POST", body: form }).then((r) => handle<DistortResponse>(r));
 }
 
 export interface VerifySignals {
@@ -98,7 +112,7 @@ export function verify(file: File | Blob, location: string): Promise<VerifyRespo
   const form = new FormData();
   form.append("file", file, "capture.png");
   form.append("location", location);
-  return fetch(`${BASE}/api/verify`, { method: "POST", body: form }).then((r) => handle<VerifyResponse>(r));
+  return apiFetch("/api/verify", { method: "POST", body: form }).then((r) => handle<VerifyResponse>(r));
 }
 
 export interface Enrollment {
@@ -118,11 +132,11 @@ export interface Enrollment {
 }
 
 export function listEnrollments(): Promise<Enrollment[]> {
-  return fetch(`${BASE}/api/enrollments`).then((r) => handle<Enrollment[]>(r));
+  return apiFetch("/api/enrollments").then((r) => handle<Enrollment[]>(r));
 }
 
 export function revokeEnrollment(uid: string): Promise<{ ok: boolean }> {
-  return fetch(`${BASE}/api/enrollments/${uid}/revoke`, { method: "POST" }).then((r) => handle<{ ok: boolean }>(r));
+  return apiFetch(`/api/enrollments/${uid}/revoke`, { method: "POST" }).then((r) => handle<{ ok: boolean }>(r));
 }
 
 export interface Brand {
@@ -132,7 +146,7 @@ export interface Brand {
 }
 
 export function listBrands(): Promise<Brand[]> {
-  return fetch(`${BASE}/api/brands`).then((r) => handle<Brand[]>(r));
+  return apiFetch("/api/brands").then((r) => handle<Brand[]>(r));
 }
 
 export interface ScanRecord {
@@ -147,7 +161,7 @@ export interface ScanRecord {
 }
 
 export function listScans(limit = 200): Promise<ScanRecord[]> {
-  return fetch(`${BASE}/api/scans?limit=${limit}`).then((r) => handle<ScanRecord[]>(r));
+  return apiFetch(`/api/scans?limit=${limit}`).then((r) => handle<ScanRecord[]>(r));
 }
 
 export interface Stats {
@@ -158,7 +172,7 @@ export interface Stats {
 }
 
 export function getStats(): Promise<Stats> {
-  return fetch(`${BASE}/api/stats`).then((r) => handle<Stats>(r));
+  return apiFetch("/api/stats").then((r) => handle<Stats>(r));
 }
 
 export interface LedgerStatus {
@@ -168,7 +182,7 @@ export interface LedgerStatus {
 }
 
 export function ledgerVerify(): Promise<LedgerStatus> {
-  return fetch(`${BASE}/api/ledger/verify`).then((r) => handle<LedgerStatus>(r));
+  return apiFetch("/api/ledger/verify").then((r) => handle<LedgerStatus>(r));
 }
 
 export function b64ToBlob(b64: string, mime = "image/png"): Blob {

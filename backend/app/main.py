@@ -25,12 +25,17 @@ import json
 import time
 from pathlib import Path
 
+import logging
+
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from . import cdp, crypto, db, distortion, fusion, sync, visual, watermark
+
+logger = logging.getLogger("dnagen")
 
 app = FastAPI(title="DNA Gen MVP API")
 
@@ -41,6 +46,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception):
+    # A bare unhandled exception otherwise reaches the client as an opaque,
+    # non-JSON 500 -- which the frontend's `handle()` can't parse into a useful
+    # message. Logging it server-side and returning structured JSON means a
+    # real bug shows up as a readable error in the UI instead of "Failed to
+    # fetch" (that specific message is what a *network*-level failure -- e.g.
+    # backend not running -- looks like; this handler is for bugs once a
+    # request actually lands).
+    logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": f"Internal error: {exc}"})
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 REF_DIR = DATA_DIR / "references"
@@ -63,7 +81,11 @@ def _decode_upload(file_bytes: bytes) -> np.ndarray:
     arr = np.frombuffer(file_bytes, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if img is None:
-        raise HTTPException(400, "Could not decode image file")
+        raise HTTPException(
+            400,
+            "Could not decode image file -- use a common format such as PNG or JPEG "
+            "(HEIC/HEIC photos straight off an iPhone are not supported; export/convert to JPEG first)",
+        )
     return img
 
 
